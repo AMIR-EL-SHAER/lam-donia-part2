@@ -320,6 +320,11 @@ html.fs-large body{font-size:19.5px}
         <option value="large">كبير</option>
       </select>
     </label>
+    <label class="row">صوت العربية
+      <select id="voiceSelAr" style="width:100%;border:1px solid var(--line);border-radius:9px;padding:7px 9px;background:var(--surface2);color:var(--ink);margin-top:5px">
+        <option value="">افتراضي</option>
+      </select>
+    </label>
     <div class="actions"><button class="btn primary" id="saveSettings">حفظ</button><button class="btn" id="closeSettings">إغلاق</button></div>
   </div>
 </div>
@@ -334,7 +339,7 @@ const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 
 /* ---------- state ---------- */
 let done={};try{done=JSON.parse(LSget('tamam2_done')||'{}')}catch(e){done={}}
-let settings={enRate:.82,arRate:.9,sayAr:true,termDetail:false,font:'medium'};
+let settings={enRate:.82,arRate:.9,sayAr:true,termDetail:false,font:'medium',voiceAr:null,voiceEn:null};
 try{Object.assign(settings,JSON.parse(LSget('tamam2_settings')||'{}'))}catch(e){}
 const ALL=[];DATA.forEach(s=>s.terms.forEach((t,i)=>ALL.push(Object.assign({sid:s.id,sno:s.no,idx:i},t))));
 const GLOSSES=[
@@ -350,7 +355,7 @@ const GLOSSES=[
 
 /* ---------- speech ---------- */
 function TTS(){try{return ('speechSynthesis' in window)?window.speechSynthesis:null}catch(e){return null}}
-function pickVoice(lang){const s=TTS();let vs=[];try{vs=s?s.getVoices()||[]:[]}catch(e){}const n=x=>String(x||'').replace('_','-').toLowerCase();const l=n(lang);return vs.find(v=>n(v.lang)===l)||vs.find(v=>n(v.lang).indexOf(l.slice(0,2))===0)||null}
+function pickVoice(lang){const s=TTS();let vs=[];try{vs=s?s.getVoices()||[]:[]}catch(e){}const n=x=>String(x||'').replace('_','-').toLowerCase();const l=n(lang);const pref=lang==='ar-EG'?settings.voiceAr:settings.voiceEn;const v0=vs.find(v=>v&&v.voiceURI===pref);const list=vs.filter(v=>v&&n(v.lang)===l);let v=v0||(list[0])||(vs.find(v=>v&&n(v.lang).indexOf(l.slice(0,2))===0))||null;if(lang==='ar-EG'){const male=(list||[]).find(v=>/male|Hadi|Hamed|Hegazy|Mohamed|Mostafa|Mustafa/i.test(v.name||'')||/male/i.test(v.voiceURI||''));if(male)v=male}return v}
 let seqToken=0;
 function stopSpeech(){seqToken++;const s=TTS();if(s){try{s.cancel()}catch(e){}}}
 function speakSeq(parts){const s=TTS();if(!s)return;parts=(parts||[]).filter(p=>p&&p.text);if(!parts.length)return;const tok=++seqToken;try{s.cancel()}catch(e){}let i=0;const next=()=>{if(tok!==seqToken||i>=parts.length)return;const p=parts[i++];const u=new SpeechSynthesisUtterance(String(p.text));u.lang=p.lang;u.rate=p.rate||1;u.pitch=1;const v=pickVoice(p.lang);if(v){try{u.voice=v}catch(e){}}u.onend=next;u.onerror=next;try{s.speak(u)}catch(e){next()}};next()}
@@ -615,6 +620,7 @@ function openSettings(){
   if($('#fontVal'))$('#fontVal').textContent={small:'صغير',medium:'متوسط',large:'كبير'}[settings.font||'medium'];
   $('#enRateVal').textContent=settings.enRate.toFixed(2)+'×';
   $('#arRateVal').textContent=settings.arRate.toFixed(2)+'×';
+  fillVoices();
   m.classList.add('open');
 }
 function closeSettings(){const m=$('#settingsModal');if(m)m.classList.remove('open')}
@@ -622,10 +628,15 @@ function applyFont(){
   const f=settings.font||'medium',c=document.documentElement.classList;
   c.remove('fs-small','fs-medium','fs-large');c.add('fs-'+f);
 }
+function fillVoices(){const sel=$('#voiceSelAr');if(!sel)return;sel.innerHTML='<option value="">افتراضي</option>';const s=TTS();const vs=s?s.getVoices()||[]:[];
+  vs.forEach(v=>{const o=document.createElement('option');o.value=v.voiceURI||'';o.textContent=(v.name||'')+' — '+v.lang;if(settings.voiceAr&&o.value===settings.voiceAr)o.selected=true;sel.appendChild(o)});
+  const st=$('#settingsModal');if(st){try{st.addEventListener('voiceschanged',fillVoices)}catch(e){}}}
+
 function saveSettings(){
   settings.enRate=+$('#enRate').value;settings.arRate=+$('#arRate').value;
   settings.sayAr=$('#sayAr').checked;settings.termDetail=$('#termDetail').checked;
   if($('#fontSel'))settings.font=$('#fontSel').value||'medium';
+  if($('#voiceSelAr'))settings.voiceAr=$('#voiceSelAr').value||null;
   applyFont();
   LSset('tamam2_settings',JSON.stringify(settings));closeSettings();
 }
@@ -694,6 +705,7 @@ $('#settingsModal').addEventListener('click',e=>{if(e.target.id==='settingsModal
 $('#enRate').addEventListener('input',e=>{$('#enRateVal').textContent=(+e.target.value).toFixed(2)+'×'});
 $('#arRate').addEventListener('input',e=>{$('#arRateVal').textContent=(+e.target.value).toFixed(2)+'×'});
 $('#fontSel').addEventListener('change',e=>{if($('#fontVal'))$('#fontVal').textContent={small:'صغير',medium:'متوسط',large:'كبير'}[e.target.value]});
+$('#voiceSelAr').addEventListener('change',e=>{settings.voiceAr=e.target.value||null;LSset('tamam2_settings',JSON.stringify(settings))});
 $('#tqDir').onclick=()=>{tqDir=tqDir==='en2ar'?'ar2en':'en2ar';tqAnswered={};drawTermQuiz()};
 $('#tqReset').onclick=()=>buildTermQuiz();
 $('#tqCheck').onclick=checkTq;
