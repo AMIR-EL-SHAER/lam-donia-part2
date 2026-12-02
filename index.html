@@ -339,7 +339,7 @@ function TTS(){try{return ('speechSynthesis' in window)?window.speechSynthesis:n
 function pickVoice(lang){const s=TTS();let vs=[];try{vs=s?s.getVoices()||[]:[]}catch(e){}const n=x=>String(x||'').replace('_','-').toLowerCase();const l=n(lang);return vs.find(v=>n(v.lang)===l)||vs.find(v=>n(v.lang).indexOf(l.slice(0,2))===0)||null}
 let seqToken=0;
 function stopSpeech(){seqToken++;const s=TTS();if(s){try{s.cancel()}catch(e){}}}
-function speakSeq(parts){const s=TTS();if(!s)return;parts=(parts||[]).filter(p=>p&&p.text);if(!parts.length)return;const tok=++seqToken;try{s.cancel()}catch(e){}let i=0;const next=()=>{if(tok!==seqToken||i>=parts.length)return;const p=parts[i++];const u=new SpeechSynthesisUtterance(String(p.text));u.lang=p.lang;u.rate=p.rate||1;u.pitch=1;const v=pickVoice(p.lang);if(v)u.voice=v;u.onend=next;u.onerror=next;try{s.speak(u)}catch(e){next()}};next()}
+function speakSeq(parts){const s=TTS();if(!s)return;parts=(parts||[]).filter(p=>p&&p.text);if(!parts.length)return;const tok=++seqToken;try{s.cancel()}catch(e){}let i=0;const next=()=>{if(tok!==seqToken||i>=parts.length)return;const p=parts[i++];const u=new SpeechSynthesisUtterance(String(p.text));u.lang=p.lang;u.rate=p.rate||1;u.pitch=1;const v=pickVoice(p.lang);if(v){try{u.voice=v}catch(e){}}u.onend=next;u.onerror=next;try{s.speak(u)}catch(e){next()}};next()}
 function termParts(t,enOnly){const out=[{text:t.en||t.ar,lang:'en-US',rate:settings.enRate}];if(!enOnly&&settings.sayAr&&t.ar)out.push({text:t.ar,lang:'ar-EG',rate:settings.arRate});if(!enOnly&&settings.termDetail&&t.def)out.push({text:t.def,lang:'ar-EG',rate:settings.arRate});return out}
 function speakTerm(t,enOnly){stopPlayer();speakSeq(termParts(t,enOnly))}
 function sayEn(t){speakSeq([{text:t,lang:'en-US',rate:settings.enRate}])}
@@ -574,7 +574,7 @@ function readNext(){
   if(!player.on)return;
   if(player.i>=player.list.length){stopPlayer();return}
   const txt=player.list[player.i++];const s=TTS();if(!s){stopPlayer();return}
-  const u=new SpeechSynthesisUtterance(txt);u.lang='ar-EG';u.rate=settings.arRate*+(($('#speedSel')||{}).value||1);u.pitch=1;const v=pickVoice('ar-EG');if(v)u.voice=v;
+  const u=new SpeechSynthesisUtterance(txt);u.lang='ar-EG';u.rate=settings.arRate*+(($('#speedSel')||{}).value||1);u.pitch=1;const v=pickVoice('ar-EG');if(v){try{u.voice=v}catch(e){}}
   u.onend=()=>{updateBar();readNext()};u.onerror=u.onend;
   try{s.cancel();s.speak(u)}catch(e){stopPlayer()}
   updateBar();
